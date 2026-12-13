@@ -17,29 +17,29 @@
   <form id="config-form" autocomplete="off">
     <div class="form-grid">
       <label for="f-book-title">عنوان کتاب</label>
-      <input id="f-book-title" name="book_title" type="text" />
+      <input dir="auto" id="f-book-title" name="book_title" type="text" />
 
       <label for="f-book-topic">موضوع کتاب</label>
-      <textarea id="f-book-topic" name="book_topic" rows="4"></textarea>
+      <textarea dir="auto" id="f-book-topic" name="book_topic" rows="4"></textarea>
 
       <label for="f-source-lang">زبان مبدأ</label>
-      <input id="f-source-lang" name="source_language" type="text" />
+      <input dir="auto" id="f-source-lang" name="source_language" type="text" />
 
       <label for="f-target-lang">زبان مقصد</label>
-      <input id="f-target-lang" name="target_language" type="text" />
+      <input dir="auto" id="f-target-lang" name="target_language" type="text" />
 
       <label for="f-ocr-model">مدل OCR</label>
-      <input id="f-ocr-model" name="ocr_model" type="text" />
+      <input dir="auto" id="f-ocr-model" name="ocr_model" type="text" />
 
       <label for="f-translate-model">مدل ترجمه</label>
-      <input id="f-translate-model" name="translate_model" type="text" />
+      <input dir="auto" id="f-translate-model" name="translate_model" type="text" />
 
       <label for="f-backup-model">مدل پشتیبان</label>
-      <input id="f-backup-model" name="backup_model" type="text" />
+      <input dir="auto" id="f-backup-model" name="backup_model" type="text" />
 
       <label for="f-deepseek-key">کلید DeepSeek API</label>
       <div class="input-with-toggle">
-        <input id="f-deepseek-key" name="deepseek_api_key" type="password" placeholder="برای تغییر، مقدار جدید وارد کنید. خالی = بدون تغییر" />
+        <input dir="auto" id="f-deepseek-key" name="deepseek_api_key" type="password" placeholder="برای تغییر، مقدار جدید وارد کنید. خالی = بدون تغییر" />
         <button type="button" id="btn-toggle-key" class="icon-btn" title="نمایش/مخفی">👁</button>
       </div>
     </div>
@@ -51,7 +51,7 @@
 <section class="card">
   <h2 class="card-title">📄 ویرایش خام فایل config.py</h2>
   <p class="hint">برای تغییرات پیشرفته. محتوا قبل از ذخیره از نظر نحوی اعتبارسنجی می‌شود.</p>
-  <textarea id="config-raw" class="editor" spellcheck="false"></textarea>
+  <textarea dir="auto" id="config-raw" class="editor" spellcheck="false"></textarea>
   <div class="actions" style="margin-top:12px;">
     <button id="btn-raw-reload" class="btn btn-secondary" type="button">🔄 بازخوانی</button>
     <button id="btn-raw-save" class="btn btn-primary" type="button">💾 ذخیره فایل خام</button>

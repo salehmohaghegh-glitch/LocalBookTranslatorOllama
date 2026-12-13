@@ -54,9 +54,12 @@ def parse_grounding_output(raw_text: str, image_width: int, image_height: int) -
         # نرمال‌سازی مختصات
         bx1, by1 = float(x1) / image_width, float(y1) / image_height
         bx2, by2 = float(x2) / image_width, float(y2) / image_height
+        # تبدیل مختصات (مدل deepseek-ocr مختصات را بین 0 تا 1000 برمی‌گرداند)
         bbox = (
-            max(0.0, min(1.0, bx1)), max(0.0, min(1.0, by1)), 
-            max(0.0, min(1.0, bx2)), max(0.0, min(1.0, by2))
+            float(x1) / 1000.0,
+            float(y1) / 1000.0,
+            float(x2) / 1000.0,
+            float(y2) / 1000.0
         )
 
         # اگر المان از نوع تصویر، فرمول یا جدول باشد
@@ -85,15 +88,15 @@ def extract_page(image_path: Path, store: StructuredStore, page_num: int, model_
         raw_text = core.call_ollama(model_name, GROUNDING_PROMPT, image_path)
         
         if not raw_text:
-            return None
-            
-        elements = parse_grounding_output(raw_text, w, h)
-        
-        # برش تصاویر برای عناصر تصویری و فرمولی با پاس دادن شماره صفحه
-        for el in elements:
-            if el.type in ("image", "formula_block", "table"):
-                asset_path = crop_element(image_path, el, store.assets_dir, page_num) # <-- تغییر اصلی
-                el.asset_path = asset_path
+            # اگر مدل خروجی نداد، یک صفحه خالی با وضعیت خطا می‌سازیم تا از قلم نیفتد
+            elements = [Element(type="paragraph", order=1, content="[EMPTY_OR_FAILED]", bbox=(0.0, 0.0, 1.0, 1.0), status="failed")]
+        else:
+            elements = parse_grounding_output(raw_text, w, h)
+            # برش تصاویر برای عناصر تصویری و فرمولی
+            for el in elements:
+                if el.type in ("image", "formula_block", "table"):
+                    asset_path = crop_element(image_path, el, store.assets_dir, page_num)
+                    el.asset_path = asset_path
                 
         page = Page(
             page_number=page_num,
@@ -101,11 +104,28 @@ def extract_page(image_path: Path, store: StructuredStore, page_num: int, model_
             image_width=w,
             image_height=h,
             elements=elements,
-            raw_model_output=raw_text,
+            raw_model_output=raw_text or "",
             extraction_model=model_name,
             extraction_timestamp=time.strftime("%Y-%m-%d %H:%M:%S")
         )
         
+        store.save_page(page)
+        return page
+        
+    except Exception as e:
+        logger.error(f"Extraction failed for {image_path.name}: {e}")
+        # حتی در صورت بروز خطای شدید، فایل JSON را می‌سازیم تا صفحه در لیست بماند
+        try:
+            with Image.open(image_path) as img:
+                w, h = img.size
+        except:
+            w, h = 0, 0
+            
+        page = Page(
+            page_number=page_num, image_filename=image_path.name, image_width=w, image_height=h,
+            elements=[Element(type="paragraph", order=1, content="[FAILED_EXTRACTION]", bbox=(0.0, 0.0, 1.0, 1.0), status="failed")],
+            raw_model_output="", extraction_model=model_name, extraction_timestamp=time.strftime("%Y-%m-%d %H:%M:%S")
+        )
         store.save_page(page)
         return page
         

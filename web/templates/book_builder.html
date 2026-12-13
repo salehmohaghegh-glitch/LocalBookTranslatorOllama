@@ -1,15 +1,91 @@
 {% extends "base.html" %}
 {% block page_id %}book_builder{% endblock %}
-{% block title %}تولید و صادرات — {{ project_name }}{% endblock %}
+{% block title %}ساخت و دانلود کتاب — {{ project_name }}{% endblock %}
 
 {% block content %}
-<section class="card" style="text-align: center; padding: 60px 20px;">
-  <div style="font-size: 50px; margin-bottom: 20px;">🚧</div>
-  <h2 class="card-title" style="justify-content: center; font-size: 24px;">بخش تولید و صادرات (در حال توسعه)</h2>
-  <p class="hint" style="font-size: 16px; max-width: 600px; margin: 0 auto; line-height: 2;">
-    در نسخه‌های بعدی، در این بخش می‌توانید خروجی نهایی کتاب را با فرمت‌های <strong>EPUB</strong> (کتاب الکترونیکی) و <strong>PDF</strong> تولید و دانلود کنید. 
-    <br>
-    فعلاً فایل نهایی Markdown به همراه تصاویر، به صورت خودکار در پوشه <code>output</code> ساخته می‌شود.
-  </p>
+<section class="card">
+  <h2 class="card-title">📚 خروجی نهایی کتاب</h2>
+  <p class="hint">فایل ترجمه‌شده خود را با فرمت دلخواه دریافت کنید.</p>
+
+  <div class="export-grid">
+    <!-- PDF -->
+    <div class="export-card">
+      <div class="export-icon">📄</div>
+      <h3>PDF</h3>
+      <p>مناسب برای چاپ و مطالعه</p>
+      <button class="btn btn-primary btn-export" data-format="pdf">دانلود PDF</button>
+    </div>
+    
+    <!-- DOCX -->
+    <div class="export-card">
+      <div class="export-icon">📝</div>
+      <h3>Word (DOCX)</h3>
+      <p>قابل ویرایش در Microsoft Word</p>
+      <button class="btn btn-primary btn-export" data-format="docx">دانلود Word</button>
+    </div>
+
+    <!-- EPUB -->
+    <div class="export-card">
+      <div class="export-icon">📱</div>
+      <h3>EPUB</h3>
+      <p>مناسب برای کتاب‌خوان‌ها (Kindle, Kobo)</p>
+      <button class="btn btn-primary btn-export" data-format="epub">دانلود EPUB</button>
+    </div>
+
+    <!-- LaTeX -->
+    <div class="export-card">
+      <div class="export-icon">🎓</div>
+      <h3>LaTeX (.tex)</h3>
+      <p>مناسب برای مقالات علمی و Overleaf</p>
+      <button class="btn btn-secondary btn-export" data-format="latex">دانلود LaTeX</button>
+    </div>
+
+    <!-- HTML -->
+    <div class="export-card">
+      <div class="export-icon">🌐</div>
+      <h3>Standalone HTML</h3>
+      <p>یک فایل مستقل برای مرورگر</p>
+      <button class="btn btn-secondary btn-export" data-format="html">دانلود HTML</button>
+    </div>
+
+    <!-- ZIP -->
+    <div class="export-card">
+      <div class="export-icon">📦</div>
+      <h3>Markdown + Assets (ZIP)</h3>
+      <p>فایل خام مارک‌داون به همراه تصاویر</p>
+      <button class="btn btn-secondary btn-export" data-format="zip">دانلود ZIP</button>
+    </div>
+  </div>
+
+  <div id="export-progress-wrap" class="progress-wrap hidden" style="margin-top: 20px;">
+    <div class="progress-header">
+      <span id="export-progress-message">در حال آماده‌سازی...</span>
+      <span id="export-progress-percent">0%</span>
+    </div>
+    <div class="progress"><div id="export-progress-bar" class="bar"></div></div>
+  </div>
 </section>
+
+<style>
+  .export-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+    margin-top: 20px;
+  }
+  .export-card {
+    background: var(--bg-soft);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .export-icon { font-size: 40px; margin-bottom: 10px; }
+  .export-card h3 { margin: 0 0 5px 0; font-size: 16px; }
+  .export-card p { font-size: 12px; color: var(--text-muted); margin: 0 0 15px 0; flex: 1; }
+  .export-card .btn { width: 100%; }
+</style>
 {% endblock %}

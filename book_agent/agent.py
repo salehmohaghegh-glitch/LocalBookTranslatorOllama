@@ -1,6 +1,3 @@
-"""
-ایجنت اصلی ساخت کتاب
-"""
 import json
 import logging
 from pathlib import Path
@@ -8,6 +5,7 @@ from grounding.structured_store import StructuredStore
 from grounding.schema import Page
 from .translator import translate_page_elements
 from .composer import compose_page_to_markdown
+from config import TRANSLATION_FULL_FILE
 
 logger = logging.getLogger(__name__)
 
@@ -39,15 +37,16 @@ class BookBuilderAgent:
         total = len(pages_list)
         start_page_idx = 0
         
-        # پیدا کردن ایندکس صفحه‌ای که باید از آن شروع کنیم
         last_done = self.checkpoint.get("last_page", 0)
         if last_done > 0 and last_done in pages_list:
             start_page_idx = pages_list.index(last_done) + 1
             context = self.checkpoint.get("context", "")
         else:
             context = ""
+            if TRANSLATION_FULL_FILE.exists():
+                TRANSLATION_FULL_FILE.unlink()
 
-        # مرحله ۱: ترجمه
+        # مرحله ۱: ترجمه و نوشتن تدریجی با فرمت صحیح
         for i in range(start_page_idx, total):
             page_num = pages_list[i]
             page = self.store.load_page(page_num)
@@ -56,7 +55,7 @@ class BookBuilderAgent:
                 continue
                 
             if progress_callback:
-                progress_callback(page_num, total, "در حال ترجمه...")
+                progress_callback(i + 1, total, "در حال ترجمه...")
                 
             context = translate_page_elements(page, context, use_api=use_api)
             self.store.save_page(page)
@@ -64,13 +63,18 @@ class BookBuilderAgent:
             self.checkpoint["last_page"] = page_num
             self.checkpoint["context"] = context
             self._save_checkpoint()
+            
+            # نوشتن مستقیم در فایل اصلی با فرمت # Page N
+            md = compose_page_to_markdown(page)
+            with open(TRANSLATION_FULL_FILE, "a", encoding="utf-8") as f:
+                f.write(f"# Page {page_num}\n\n{md}\n\n")
 
-        # مرحله ۲: چینش و تولید فایل نهایی
+        # مرحله ۲: چینش و تولید فایل نهایی برای دانلود
         if progress_callback:
-            progress_callback(0, 1, "در حال ساخت فایل نهایی...")
+            progress_callback(total, total, "در حال ساخت فایل نهایی...")
             
         final_md = []
-        final_md.append(f"# {self.store.load_page(pages_list[0]).image_filename}\n") # عنوان موقت
+        final_md.append(f"# {self.store.load_page(pages_list[0]).image_filename}\n") 
         
         for page_num in pages_list:
             page = self.store.load_page(page_num)
@@ -82,7 +86,5 @@ class BookBuilderAgent:
         out_path = self.output_dir / "final_book.md"
         out_path.write_text(final_content, encoding="utf-8")
         
-        # ریست کردن چک‌پوینت بعد از اتمام موفقیت‌آمیز
         self.checkpoint_file.unlink(missing_ok=True)
-        
         return out_path

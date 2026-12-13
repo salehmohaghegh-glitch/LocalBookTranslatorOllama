@@ -12,11 +12,13 @@ import time
 from contextlib import redirect_stdout
 from pathlib import Path
 from typing import AsyncGenerator
+import shutil
 
-
+# 1. تنظیم مسیر پروژه (باید حتماً قبل از ایمپورت‌های داخلی باشد)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
+# 2. ایمپورت کتابخانه‌های خارجی (FastAPI)
 from fastapi import FastAPI, Request, UploadFile, File, HTTPException, Response
 from fastapi.responses import (
     HTMLResponse, StreamingResponse, FileResponse, JSONResponse, PlainTextResponse,
@@ -24,6 +26,7 @@ from fastapi.responses import (
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+# 3. ایمپورت‌های پروژه اصلی
 from config import (
     PROJECT_NAME, VERSION, BOOK_TITLE, BOOK_TOPIC,
     SOURCE_LANGUAGE, TARGET_LANGUAGE,
@@ -36,14 +39,19 @@ from config import (
 import main as core
 from pdf_converter import pdf_to_images
 
-
-
 from grounding.structured_store import StructuredStore
 from grounding.extractor import extract_page
 from grounding.schema import Page, Element
-from config import OUTPUT_DIR # اگر در ایمپورت‌ها نیست
 
+# 4. ایمپورت‌های مربوط به book_agent و صادرات (حالا دیگر مسیر پیدا می‌شود)
 from book_agent.agent import BookBuilderAgent
+from book_agent.composer import compose_page_to_markdown
+from book_agent.exporters.zip_exporter import export_to_zip
+from book_agent.exporters.html_exporter import export_to_standalone_html
+from book_agent.exporters.latex_exporter import export_to_latex
+from book_agent.exporters.docx_exporter import export_to_docx
+from book_agent.exporters.pdf_exporter import export_to_pdf
+from book_agent.exporters.epub_exporter import export_to_epub
 
 CONFIG_PATH = PROJECT_ROOT / "config.py"
 
@@ -53,6 +61,9 @@ BASE = Path(__file__).resolve().parent
 app.mount("/static", StaticFiles(directory=str(BASE / "static")), name="static")
 templates = Jinja2Templates(directory=str(BASE / "templates"))
 
+# =========================================================
+# Background Job Manager
+# =========================================================
 # =========================================================
 # Background Job Manager
 # =========================================================
@@ -129,15 +140,22 @@ def _find_empty_pages(content: str) -> list[int]:
     return empties
 
 def _fix_inline_math(text: str) -> str:
+    # اگر هیچ علامت دلاری وجود نداشت، دست نزن
+    if '$' not in text: return text
     text = re.sub(r'\$\s+([^$\s]+)\s+\$', r'$\1$', text)
     text = re.sub(r'\$\s+([^$]+?)\s+\$', r'$\1$', text)
     return text
 
 def _fix_math_blocks(text: str) -> str:
-    text = re.sub(r'\\\[(.*?)\\\]', r'$$\1$$', text, flags=re.DOTALL)
+    # اگر هیچ نشانه‌ای از فرمول نیست، متن را کاملاً دست‌نخورده رها کن (برای جلوگیری از خرابی فهرست‌ها)
+    if '\\[' not in text and '\\(' not in text and '$$' not in text:
+        return text
+
+    text = re.sub(r'\$\$\s*\$\$', '', text)
+    text = re.sub(r'\\\[(.*?)\\\]', r'\n$$\n\1\n$$\n', text, flags=re.DOTALL)
     text = re.sub(r'\\\((.*?)\\\)', r'$\1$', text, flags=re.DOTALL)
-    text = re.sub(r'\$\$\s+', '$$', text)
-    text = re.sub(r'\s+\$\$', '$$', text)
+    text = re.sub(r'\$\$\s+', '$$\n', text)
+    text = re.sub(r'\s+\$\$', '\n$$', text)
     return text
 
 def _fix_all_math(text: str) -> str:
@@ -232,32 +250,60 @@ async def _bg_run_ocr():
     manager.history = []
     
     store = StructuredStore(OUTPUT_DIR)
-    OCR_FULL_FILE.write_text("", encoding="utf-8") # پاک کردن فایل قبلی
-
+    
     try:
         images = _list_images()
         total = len(images)
+        if total == 0:
+            await manager.broadcast({"type": "error", "message": "هیچ تصویری در پوشه input پیدا نشد."})
+            return
+
+        # --- منطق Resume: پیدا کردن صفحاتی که قبلاً انجام شده‌اند ---
+        processed_pages = set()
+        if OCR_FULL_FILE.exists():
+            content = OCR_FULL_FILE.read_text(encoding="utf-8")
+            matches = re.findall(r"(?m)^# Page (\d+)", content)
+            for m in matches:
+                processed_pages.add(int(m))
         
+        if not processed_pages:
+            OCR_FULL_FILE.write_text("", encoding="utf-8") # فقط اگر از اول است، فایل را بساز
+
+        # --- حلقه اصلی ---
         for idx, img_path in enumerate(images, start=1):
             if manager.cancel_requested: break
             
+            # اگر این صفحه قبلاً OCR شده، از آن رد شو
+            if idx in processed_pages:
+                await manager.broadcast({
+                    "type": "progress", "page": idx, "total": total,
+                    "message": f"رد شدن از {img_path.name} (قبلاً انجام شده)", "percent": round(idx / total * 100, 1)
+                })
+                continue
+
             await manager.broadcast({
                 "type": "progress", "page": idx, "total": total,
                 "message": f"OCR و استخراج: {img_path.name}", "percent": round(idx / total * 100, 1)
             })
 
-            # استفاده از موتور Grounding به جای OCR ساده
             page = None
             async for ev in _stream_blocking(extract_page, img_path, store, idx, core.OCR_MODEL):
                 if ev["type"] == "result": page = ev["text"]
                 elif ev["type"] == "error": await manager.broadcast(ev)
                 else: await manager.broadcast(ev)
             
-            if page:
-                # تولید همزمان فایل مارک‌داون سنتی برای اینکه ویرایشگر متنی هم کار کند
+            # نوشتن در فایل (چه موفق، چه ناموفق) تا شمارش دقیق بماند
+            if page and page.elements:
                 md_content = compose_page_to_markdown(page)
+                
+                # --- این خط برای اصلاح خودکار فرمول‌ها اضافه شد ---
+                md_content = _fix_all_math(md_content)
+                
                 with open(OCR_FULL_FILE, "a", encoding="utf-8") as f:
                     f.write(f"# Page {idx}\n\n{md_content}\n\n")
+            else:
+                with open(OCR_FULL_FILE, "a", encoding="utf-8") as f:
+                    f.write(f"# Page {idx}\n\n[EMPTY_OR_FAILED]\n\n")
 
         await manager.broadcast({"type": "done", "output": str(OCR_FULL_FILE)})
     except Exception as e:
@@ -325,39 +371,47 @@ async def _bg_run_translate(use_api: bool):
             await manager.broadcast({"type": "error", "message": "هیچ داده ساختاریافته‌ای پیدا نشد. ابتدا OCR را اجرا کنید."})
             return
 
-        checkpoint_file = OUTPUT_DIR / "checkpoint_agent.json"
+        checkpoint_file = CHECKPOINT_TRANSLATE_FILE
         agent = BookBuilderAgent(store, OUTPUT_DIR, checkpoint_file)
         
-        # اجرای ایجنت در ترد جداگانه
-        import queue, threading
-        q = queue.Queue()
-        
-        def progress_cb(page, total, msg):
-            q.put({"type": "progress", "page": page, "total": total, "message": msg, "percent": round(page/total*100, 1) if total > 0 else 0})
-            
-        def run_agent():
-            try:
-                res = agent.run(progress_callback=progress_cb, use_api=use_api)
-                # کپی کردن خروجی به فایل ترجمه اصلی برای سازگاری با UIهای قبلی
-                import shutil
-                shutil.copy(res, TRANSLATION_FULL_FILE)
-                q.put({"type": "done", "output": str(TRANSLATION_FULL_FILE)})
-            except Exception as e:
-                q.put({"type": "error", "message": str(e)})
-            finally:
-                q.put(None)
+        loop = asyncio.get_running_loop()
+        q = asyncio.Queue()
 
-        threading.Thread(target=run_agent).start()
-        
+        def progress_cb(page, total, msg):
+            try:
+                loop.call_soon_threadsafe(
+                    q.put_nowait, 
+                    {"type": "progress", "page": page, "total": total, "message": msg, "percent": round(page/total*100, 1) if total > 0 else 0}
+                )
+            except RuntimeError:
+                pass
+            
+        def run_agent_thread():
+            writer = _AsyncQueueWriter(loop, q)
+            try:
+                with redirect_stdout(writer): # انتقال لاگ‌های ترمینال به وب
+                    res = agent.run(progress_callback=progress_cb, use_api=use_api)
+                
+                loop.call_soon_threadsafe(q.put_nowait, {"type": "done", "output": str(TRANSLATION_FULL_FILE)})
+            except Exception as e:
+                loop.call_soon_threadsafe(q.put_nowait, {"type": "error", "message": str(e)})
+            finally:
+                loop.call_soon_threadsafe(q.put_nowait, None)
+
+        import threading
+        threading.Thread(target=run_agent_thread).start()
+
         while True:
             if manager.cancel_requested:
                 await manager.broadcast({"type": "error", "message": "توسط کاربر متوقف شد."})
                 break
+            
             try:
-                ev = q.get(timeout=1.0)
-                if ev is None: break
+                ev = await asyncio.wait_for(q.get(), timeout=2.0)
+                if ev is None:
+                    break
                 await manager.broadcast(ev)
-            except queue.Empty:
+            except asyncio.TimeoutError:
                 continue
 
     except Exception as e:
@@ -430,8 +484,8 @@ async def api_upload_pdf(file: UploadFile = File(...)):
     dest = INPUT_DIR / safe
     
     content = await file.read()
-    if len(content) > 50 * 1024 * 1024: # 50MB limit
-        raise HTTPException(400, "حجم فایل PDF نباید بیشتر از 50 مگابایت باشد.")
+    if len(content) > 500 * 1024 * 1024: # 50MB limit
+        raise HTTPException(400, "حجم فایل PDF نباید بیشتر از0 50 مگابایت باشد.")
         
     dest.write_bytes(content)
     return {"ok": True, "filename": safe}
@@ -470,6 +524,9 @@ async def index(request: Request):
         "source_language": SOURCE_LANGUAGE.strip(), "target_language": TARGET_LANGUAGE.strip(),
         "ocr_model": OCR_MODEL, "translate_model": TRANSLATE_MODEL, "backup_model": BACKUP_MODEL,
         "deepseek_configured": _deepseek_configured(),
+        # --- متغیرهای جدید برای دانلود ---
+        "ocr_filename": OCR_FULL_FILE.name,
+        "trans_filename": TRANSLATION_FULL_FILE.name,
     })
 
 @app.get("/ocr-editor", response_class=HTMLResponse)
@@ -606,16 +663,26 @@ async def api_save_ocr_file(payload: dict):
 
 @app.get("/api/translation")
 async def api_translation():
-    ocr_pages = dict(core.extract_pages_from_ocr_file()) if OCR_FULL_FILE.exists() else {}
+    # خواندن داینامیک نام فایل از ماژول اصلی برای جلوگیری از کش شدن نام قدیمی
+    current_trans_file = core.TRANSLATION_FULL_FILE
+    current_ocr_file = core.OCR_FULL_FILE
+
+    ocr_pages = dict(core.extract_pages_from_ocr_file()) if current_ocr_file.exists() else {}
     trans_pages = {}
-    if TRANSLATION_FULL_FILE.exists():
-        content = TRANSLATION_FULL_FILE.read_text(encoding="utf-8")
+    if current_trans_file.exists():
+        content = current_trans_file.read_text(encoding="utf-8")
         parts = re.split(r"(?m)^(# Page \d+\s*\n)", content)
         for i in range(1, len(parts), 2):
             m = re.search(r"# Page (\d+)", parts[i])
             if m: trans_pages[int(m.group(1))] = parts[i+1].strip() if i+1 < len(parts) else ""
-    return [{"page": n, "original": ocr_pages.get(n, ""), "translated": trans_pages.get(n, ""), "failed": trans_pages.get(n, "") == FAILED_TRANSLATION, "empty": ocr_pages.get(n, "") == EMPTY_PAGE_TEXT} for n in sorted(set(ocr_pages) | set(trans_pages))]
-
+            
+    # اضافه کردن هدر ضد کش به پاسخ
+    from fastapi import Response
+    import json
+    result_data = [{"page": n, "original": ocr_pages.get(n, ""), "translated": trans_pages.get(n, ""), "failed": trans_pages.get(n, "") == FAILED_TRANSLATION, "empty": ocr_pages.get(n, "") == EMPTY_PAGE_TEXT} for n in sorted(set(ocr_pages) | set(trans_pages))]
+    return Response(content=json.dumps(result_data, ensure_ascii=False), media_type="application/json", headers={"Cache-Control": "no-store, max-age=0"})
+    
+    
 @app.get("/api/bilingual")
 async def api_bilingual():
     if not OCR_FULL_FILE.exists(): raise HTTPException(404, "فایل OCR موجود نیست")
@@ -763,7 +830,11 @@ async def api_get_page_image(n: int):
     # جستجوی فایل تصویر در پوشه input
     for img in INPUT_DIR.iterdir():
         if img.name == page.image_filename:
-            return FileResponse(str(img))
+            # تغییر مهم: اضافه کردن هدرهای ضد کش
+            return FileResponse(
+                str(img), 
+                headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"}
+            )
     raise HTTPException(404, "فایل تصویر اصلی پیدا نشد")
 
 
@@ -836,6 +907,71 @@ async def api_book_builder_stream():
             manager.task_type = None
 
     return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    
+# =========================================================
+# Exporters Background Task & Endpoints
+# =========================================================
+
+async def _bg_run_export(format_type: str):
+    manager.is_running = True
+    manager.cancel_requested = False
+    manager.task_type = "export"
+    manager.history = []
+
+    try:
+        if not TRANSLATION_FULL_FILE.exists():
+            await manager.broadcast({"type": "error", "message": "فایل ترجمه پیدا نشد. ابتدا ترجمه را انجام دهید."})
+            return
+
+        await manager.broadcast({"type": "progress", "page": 1, "total": 1, "message": f"در حال آماده‌سازی برای خروجی {format_type.upper()}...", "percent": 10})
+        
+        md_content = TRANSLATION_FULL_FILE.read_text(encoding="utf-8")
+        assets_dir = OUTPUT_DIR / "assets"
+        static_dir = BASE / "static"
+        
+        # نام فایل خروجی بر اساس عنوان کتاب
+        safe_title = safe_filename(BOOK_TITLE)
+        out_filename = f"{safe_title}.{format_type}"
+        if format_type == "html":
+            out_filename = f"{safe_title}.standalone.html"
+            
+        out_path = OUTPUT_DIR / out_filename
+
+        loop = asyncio.get_running_loop()
+        
+        # اجرای فرآیند تولید فایل در ترد جداگانه
+        def do_export():
+            if format_type == "zip":
+                export_to_zip(TRANSLATION_FULL_FILE, assets_dir, out_path)
+            elif format_type == "html":
+                export_to_standalone_html(md_content, BOOK_TITLE, static_dir, out_path)
+            elif format_type == "latex":
+                export_to_latex(md_content, BOOK_TITLE, out_path)
+            elif format_type == "docx":
+                export_to_docx(md_content, out_path)
+            elif format_type == "pdf":
+                export_to_pdf(md_content, BOOK_TITLE, static_dir, out_path, OUTPUT_DIR)
+            elif format_type == "epub":
+                export_to_epub(md_content, BOOK_TITLE, assets_dir, out_path)
+
+        await manager.broadcast({"type": "progress", "page": 1, "total": 1, "message": "در حال تولید فایل...", "percent": 50})
+        
+        await loop.run_in_executor(None, do_export)
+
+        await manager.broadcast({"type": "done", "output": f"/api/download/{out_filename}"})
+    except Exception as e:
+        await manager.broadcast({"type": "error", "message": str(e)})
+    finally:
+        manager.is_running = False
+        manager.task_type = None
+
+@app.get("/api/export/stream")
+async def api_export_stream(format: str):
+    if not manager.is_running:
+        asyncio.create_task(_bg_run_export(format))
+        await asyncio.sleep(0.1)
+    return StreamingResponse(_sse_generator(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    
 @app.get("/book-builder", response_class=HTMLResponse)
 async def book_builder_page(request: Request):
     return templates.TemplateResponse(
@@ -843,3 +979,16 @@ async def book_builder_page(request: Request):
         name="book_builder.html",
         context={"project_name": PROJECT_NAME, "version": VERSION},
     )
+    
+    
+@app.post("/api/ocr/reset")
+async def api_reset_ocr():
+    if manager.is_running:
+        raise HTTPException(409, "یک عملیات در حال اجراست. ابتدا آن را متوقف کنید.")
+    if OCR_FULL_FILE.exists():
+        OCR_FULL_FILE.unlink()
+    # پوشه structured را هم پاک می‌کنیم تا از اول ساخته شود
+    import shutil
+    if (OUTPUT_DIR / "structured").exists():
+        shutil.rmtree(OUTPUT_DIR / "structured")
+    return {"ok": True, "message": "فایل OCR و داده‌های ساختاریافته پاک شدند."}

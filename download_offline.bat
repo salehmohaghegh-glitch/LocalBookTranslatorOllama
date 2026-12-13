@@ -2,85 +2,73 @@
 chcp 65001 >nul
 title Download Offline Requirements - Book Translator AI
 color 0E
-
 cd /d "%~dp0"
 
-echo ============================================================
-echo   Downloading all dependencies for offline install
-echo   Target: Python 3.10 AND Python 3.13 (Windows x64)
-echo ============================================================
-echo.
+set "PYTHON_EXE=%~dp0python_portable\python.exe"
 
-REM --- Check Python ---
-where python >nul 2>&1
-if errorlevel 1 (
-    echo [ERROR] Python not found in PATH.
+if not exist "%PYTHON_EXE%" (
+    echo [ERROR] Portable Python not found!
+    echo Please run download_vendor.bat first.
     pause
     exit /b 1
 )
 
-for /f "tokens=2" %%v in ('python --version 2^>^&1') do set PYVER=%%v
-echo [INFO] Current Python: %PYVER%
+echo ============================================================
+echo   Downloading dependencies for Portable Python (3.10)
+echo ============================================================
 echo.
 
-REM --- Ensure pip, setuptools, wheel are present (needed for download) ---
-python -m pip install --upgrade pip setuptools wheel >nul 2>&1
-
-REM --- Create folders ---
 if not exist "requirements offline\py310" mkdir "requirements offline\py310"
-if not exist "requirements offline\py313" mkdir "requirements offline\py313"
+if not exist "requirements offline\pandoc" mkdir "requirements offline\pandoc"
 
-REM ============================================================
-REM  Download for Python 3.10 (Windows x64)
-REM ============================================================
-echo [1/2] Downloading wheels for Python 3.10 (win_amd64)...
-python -m pip download ^
-    -r requirements-web.txt ^
-    -d "requirements offline\py310" ^
-    --only-binary=:all: ^
-    --python-version 310 ^
-    --platform win_amd64 ^
-    --implementation cp ^
-    --abi cp310
+echo [INFO] Setting up compatible pip version (Fixing markdown-katex error)...
+"%PYTHON_EXE%" -m pip install pip==23.3.2 setuptools wheel >nul 2>&1
 
-if errorlevel 1 (
-    echo.
-    echo [ERROR] Download for Python 3.10 failed.
-    echo        Check your internet connection and try again.
-    pause
-    exit /b 1
-)
-echo [OK] Python 3.10 wheels saved.
+echo [1/3] Downloading wheels...
+"%PYTHON_EXE%" -m pip download -r requirements-web.txt -d "requirements offline\py310" --only-binary=:all: --platform win_amd64 --implementation cp --abi cp310 --use-deprecated=legacy-resolver
+if errorlevel 1 goto :err
+echo [OK] Wheels saved.
 echo.
 
-REM ============================================================
-REM  Download for Python 3.13 (Windows x64)
-REM ============================================================
-echo [2/2] Downloading wheels for Python 3.13 (win_amd64)...
-python -m pip download ^
-    -r requirements-web.txt ^
-    -d "requirements offline\py313" ^
-    --only-binary=:all: ^
-    --python-version 313 ^
-    --platform win_amd64 ^
-    --implementation cp ^
-    --abi cp313
-
-if errorlevel 1 (
-    echo.
-    echo [ERROR] Download for Python 3.13 failed.
-    echo        Check your internet connection and try again.
-    pause
-    exit /b 1
+REM ==========================================
+REM Download Pandoc (Skip if exists)
+REM ==========================================
+if exist "requirements offline\pandoc\pandoc.exe" (
+    echo [2/3] Pandoc already exists. Skipping download.
+) else (
+    echo [2/3] Downloading Pandoc...
+    curl -L -o "requirements offline\pandoc\pandoc.zip" "https://github.com/jgm/pandoc/releases/download/3.1.11.1/pandoc-3.1.11.1-windows-x86_64.zip"
+    if errorlevel 1 goto :err
+    echo     Extracting Pandoc...
+    powershell -NoProfile -Command "Expand-Archive -Path 'requirements offline\pandoc\pandoc.zip' -DestinationPath 'requirements offline\pandoc\_tmp' -Force"
+    move "requirements offline\pandoc\_tmp\pandoc-3.1.11.1\pandoc.exe" "requirements offline\pandoc\pandoc.exe" >nul
+    rmdir /s /q "requirements offline\pandoc\_tmp"
+    del "requirements offline\pandoc\pandoc.zip"
+    echo [OK] Pandoc saved.
 )
-echo [OK] Python 3.13 wheels saved.
+echo.
+
+REM ==========================================
+REM Download GTK3 (Skip if exists)
+REM ==========================================
+if exist "requirements offline\gtk3-runtime.exe" (
+    echo [3/3] GTK3 Runtime already exists. Skipping download.
+) else (
+    echo [3/3] Downloading GTK3 Runtime Installer...
+    curl -L -o "requirements offline\gtk3-runtime.exe" "https://github.com/tschoonj/GTK-for-Windows-Runtime-Environment-Installer/releases/download/2022-01-04/gtk3-runtime-3.24.31-2022-01-04-ts-win64.exe"
+    if errorlevel 1 goto :err
+    echo [OK] GTK3 Installer saved.
+)
 echo.
 
 echo ============================================================
-echo   Done!
-echo   Offline folder: requirements offline\
-echo   Copy this folder to the offline machine and run:
-echo       install_offline.bat
+echo   Done! You can now copy the entire folder to the offline PC.
 echo ============================================================
-echo.
 pause
+exit /b 0
+
+:err
+echo.
+echo [ERROR] Download failed.
+pause
+exit /b 1

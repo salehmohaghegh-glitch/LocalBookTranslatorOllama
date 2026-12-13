@@ -1,26 +1,26 @@
-# Python
+# Python Cache
 __pycache__/
 *.py[cod]
 *$py.class
-.Python
-.venv/
+
+# Virtual Environments & Portable Python
+python_portable/
 venv/
 env/
 
-# Runtime data
-/input/*
-!/input/.gitkeep
-/output/*
-!/output/.gitkeep
+# Offline Requirements (Wheels & Installers)
+requirements offline/
 
-# Secrets and local configuration
-.env
-.env.*
-*.key
-secrets/
+# Input & Output Data
+input/
+output/
 
-# Editors / OS
-.vscode/
-.idea/
+# Temporary Files
+*.tmp
+*.log
+tester.py
+project_structure.txt
+
+# OS Files
 .DS_Store
 Thumbs.db

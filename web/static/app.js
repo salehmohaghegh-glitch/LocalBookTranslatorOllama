@@ -1,5 +1,5 @@
 /* =========================================================
-   Book Translator AI — Web UI helpers (Unified Version)
+   Book Translator AI — Web UI helpers (Complete Unified Version)
    ========================================================= */
 
 // -------- Theme --------
@@ -176,15 +176,14 @@ if (document.body.dataset.page === "index") {
       toast("آپلود ناموفق", "error");
     }
   }
-    // --- PDF Conversion Logic ---
+
+  // --- PDF Conversion Logic ---
   const pdfInput = document.getElementById("pdf-input");
   const btnSelectPdf = document.getElementById("btn-select-pdf");
   const btnStartPdf = document.getElementById("btn-start-pdf");
   const pdfFileInfo = document.getElementById("pdf-file-info");
 
-  if (btnSelectPdf) {
-    btnSelectPdf.addEventListener("click", () => pdfInput.click());
-  }
+  if (btnSelectPdf) btnSelectPdf.addEventListener("click", () => pdfInput.click());
 
   if (pdfInput) {
     pdfInput.addEventListener("change", () => {
@@ -201,30 +200,21 @@ if (document.body.dataset.page === "index") {
   if (btnStartPdf) {
     btnStartPdf.addEventListener("click", async () => {
       if (!pdfInput.files.length) return;
-      
       btnStartPdf.disabled = true;
       btnStartPdf.textContent = "در حال آپلود...";
-      
       const fd = new FormData();
       fd.append("file", pdfInput.files[0]);
-      
       try {
-        // 1. Upload the PDF
         const uploadRes = await fetch("/api/upload-pdf", { method: "POST", body: fd });
         if (!uploadRes.ok) {
             const err = await uploadRes.json();
             throw new Error(err.detail || "خطا در آپلود فایل");
         }
-        
-        // 2. Start the conversion stream
         btnStartPdf.textContent = "در حال تبدیل...";
         startOperation("/api/convert-pdf/stream");
-        
-        // Reset input
         pdfInput.value = "";
         pdfFileInfo.textContent = "";
         btnStartPdf.classList.add("hidden");
-        
       } catch (e) {
         toast(e.message, "error");
         btnStartPdf.disabled = false;
@@ -244,7 +234,6 @@ if (document.body.dataset.page === "index") {
   const progPct = document.getElementById("progress-percent");
   const liveLog = document.getElementById("live-log");
 
-  // سیستم بافر برای جلوگیری از هنگ کردن مرورگر
   let logBuffer = "";
   let logUpdateTimer = null;
 
@@ -306,6 +295,7 @@ if (document.body.dataset.page === "index") {
       progMsg.textContent = `${data.message} — صفحه ${data.page}/${data.total}`;
       progPct.textContent = `${data.percent}%`;
       progBar.style.width = `${data.percent}%`;
+      refreshHealthUI(); // آپدیت لحظه‌ای آمار
     } else if (data.type === "chunk") {
       appendToLog(data.text);
     } else if (data.type === "done") {
@@ -335,7 +325,42 @@ if (document.body.dataset.page === "index") {
     refreshHealthUI();
   }
 
-  if (btnOcr) btnOcr.addEventListener("click", () => startOperation("/api/ocr/stream"));
+  if (btnOcr) {
+    btnOcr.addEventListener("click", () => {
+      // چک کردن اینکه آیا قبلاً OCR انجام شده است یا خیر
+      const ocrCountText = document.getElementById("stat-ocr").textContent;
+      const ocrCount = parseInt(ocrCountText, 10) || 0;
+      
+      if (ocrCount > 0) {
+        if (!confirm(`شما قبلاً ${ocrCount} صفحه را OCR کرده‌اید.\nآیا می‌خواهید فرآیند را برای صفحات باقی‌مانده ادامه دهید؟\n\n(برای شروع از اول، ابتدا فایل OCR را پاک کنید)`)) {
+          return; // اگر کاربر لغو کرد، کاری نکن
+        }
+      }
+      startOperation("/api/ocr/stream");
+    });
+  }
+
+  // ==========================================
+  // کد جدید دکمه پاک کردن OCR را اینجا قرار دهید
+  // ==========================================
+  const btnResetOcr = document.getElementById("btn-reset-ocr");
+  if (btnResetOcr) {
+    btnResetOcr.addEventListener("click", async () => {
+      if (!confirm("آیا مطمئن هستید؟ تمام داده‌های OCR و تصاویر استخراج‌شده پاک می‌شوند!")) return;
+      try {
+        const r = await fetch("/api/ocr/reset", { method: "POST" });
+        if (!r.ok) throw new Error("خطا در پاک کردن");
+        toast("داده‌های OCR پاک شدند", "ok");
+        refreshHealthUI();
+      } catch (e) { toast(e.message, "error"); }
+    });
+  }
+  // ==========================================
+
+  if (btnTranslate) btnTranslate.addEventListener("click", () => {
+    const engine = document.querySelector('input[name="engine"]:checked')?.value || "ollama";
+    startOperation(`/api/translate/stream?engine=${engine}`);
+  });
 
   if (btnTranslate) btnTranslate.addEventListener("click", () => {
     const engine = document.querySelector('input[name="engine"]:checked')?.value || "ollama";
@@ -368,141 +393,172 @@ if (document.body.dataset.page === "index") {
 
 
 /* =========================================================
-   OCR Editor page (Unified Text & Visual Tabs)
+   OCR Editor page (Three-Column Layout)
    ========================================================= */
 if (document.body.dataset.page === "ocr") {
-  // تب‌ها
-  const tabText = document.getElementById("tab-text");
-  const tabVisual = document.getElementById("tab-visual");
-  const viewText = document.getElementById("view-text");
-  const viewVisual = document.getElementById("view-visual");
-
-  // بخش متنی
   const ta = document.getElementById("ocr-textarea");
   const preview = document.getElementById("ocr-preview");
   const warnBox = document.getElementById("empty-warning");
-  let renderTimer = null;
+  
+  const imgContainer = document.getElementById("img-container");
+  const noImageMsg = document.getElementById("no-image-msg");
+  const mainImage = document.getElementById("main-image");
+  const bboxOverlay = document.getElementById("bbox-overlay");
+  const vPrev = document.getElementById("v-prev");
+  const vNext = document.getElementById("v-next");
+  const vPageSelect = document.getElementById("v-page-select");
 
-  // بخش بصری (BBox)
   let currentPages = [];
   let currentPageIndex = 0;
   let currentPageData = null;
-  const mainImage = document.getElementById("main-image");
-  const bboxOverlay = document.getElementById("bbox-overlay");
-  const elementsList = document.getElementById("elements-list");
-  const vPrev = document.getElementById("v-prev");
-  const vNext = document.getElementById("v-next");
-  const vPageNum = document.getElementById("v-page-num");
-
-  // سوییچ تب‌ها
-  tabText.addEventListener("click", () => {
-    tabText.className = "btn btn-primary"; tabVisual.className = "btn btn-secondary";
-    viewText.classList.remove("hidden"); viewVisual.classList.add("hidden");
-  });
-
-  tabVisual.addEventListener("click", () => {
-    tabText.className = "btn btn-secondary"; tabVisual.className = "btn btn-primary";
-    viewText.classList.add("hidden"); viewVisual.classList.remove("hidden");
-    if (currentPages.length === 0) loadVisualPages();
-  });
+  let renderTimer = null;
 
   function schedulePreview() {
     if (renderTimer) clearTimeout(renderTimer);
     renderTimer = setTimeout(() => {
       if (window.renderMarkdownPreview && preview) {
         if (ta.value.length > 1000000) {
-            preview.innerHTML = "<p style='color:#d97706;text-align:center;padding:20px;'>متن بسیار طولانی است. پیش‌نمایش غیرفعال شد.</p>";
+            preview.innerHTML = "<p style='color:#d97706;text-align:center;padding:20px;'>متن بسیار طولانی است.</p>";
             return;
         }
         window.renderMarkdownPreview(ta.value, preview);
       }
-    }, 500);
+    }, 300);
   }
 
   async function loadFile() {
     ta.value = "در حال بارگذاری...";
     try {
       const r = await fetch("/api/ocr-file");
+      if (!r.ok) throw new Error("API error");
       const data = await r.json();
       ta.value = data.content || "";
       schedulePreview();
-      if (data.empty_pages.length) {
-        warnBox.classList.remove("hidden");
-        warnBox.textContent = `⚠️ صفحات خالی: ${data.empty_pages.join("، ")}`;
+      if (data.empty_pages && data.empty_pages.length) {
+        if(warnBox) { warnBox.classList.remove("hidden"); warnBox.textContent = `⚠️ صفحات خالی: ${data.empty_pages.join("، ")}`; }
       } else {
-        warnBox.classList.add("hidden");
+        if(warnBox) warnBox.classList.add("hidden");
       }
-    } catch (e) { ta.value = ""; toast("خطا در بارگذاری", "error"); }
+    } catch (e) { 
+      ta.value = "خطا در بارگذاری فایل. (احتمالاً فایل OCR وجود ندارد)";
+      console.error(e);
+    }
   }
 
-  document.getElementById("btn-reload").addEventListener("click", loadFile);
-  document.getElementById("btn-save").addEventListener("click", async () => {
+  async function loadVisualPages() {
+    try {
+      const r = await fetch("/api/structured/pages");
+      if (!r.ok) throw new Error("API error");
+      currentPages = await r.json();
+      
+      if (currentPages && currentPages.length > 0) {
+        if(imgContainer) imgContainer.style.display = "block";
+        if(noImageMsg) noImageMsg.style.display = "none";
+        
+        // --- پر کردن منوی کشویی ---
+        if(vPageSelect) {
+            vPageSelect.innerHTML = "";
+            currentPages.forEach((pNum, index) => {
+                const opt = document.createElement("option");
+                opt.value = index; // ذخیره ایندکس آرایه
+                opt.textContent = `صفحه ${pNum}`;
+                vPageSelect.appendChild(opt);
+            });
+            vPageSelect.value = "0";
+        }
+
+        currentPageIndex = 0;
+        await loadPageData(currentPages[0]);
+      } else {
+        if(imgContainer) imgContainer.style.display = "none";
+        if(noImageMsg) noImageMsg.style.display = "block";
+        if(vPageSelect) vPageSelect.innerHTML = "<option>-</option>";
+        if(vPrev) vPrev.disabled = true;
+        if(vNext) vNext.disabled = true;
+      }
+    } catch (e) { 
+      console.error("Visual load error:", e);
+      if(noImageMsg) {
+        noImageMsg.style.display = "block";
+        noImageMsg.innerHTML = "خطا در ارتباط با سرور برای دریافت تصاویر.";
+      }
+    }
+  }
+
+  async function loadPageData(pageNum) {
+    try {
+      const r = await fetch(`/api/structured/page/${pageNum}`);
+      if (!r.ok) throw new Error("Page not found");
+      currentPageData = await r.json();
+      
+      if(vPageSelect) vPageSelect.value = currentPageIndex
+      if(mainImage) mainImage.src = `/api/structured/page/${pageNum}/image?t=${Date.now()}`;
+      
+      if(bboxOverlay) bboxOverlay.innerHTML = "";
+      if (currentPageData && currentPageData.elements && bboxOverlay) {
+        currentPageData.elements.forEach((el, index) => {
+          if (el.bbox) {
+            const [x1, y1, x2, y2] = el.bbox;
+            const box = document.createElement("div");
+            box.style.cssText = `position:absolute; left:${x1*100}%; top:${y1*100}%; width:${(x2-x1)*100}%; height:${(y2-y1)*100}%; border:1px dashed rgba(37,99,235,0.4); background: rgba(37,99,235,0.05); pointer-events:none; box-sizing:border-box;`;
+            bboxOverlay.appendChild(box);
+          }
+        });
+      }
+
+      if(vPrev) vPrev.disabled = currentPageIndex === 0;
+      if(vNext) vNext.disabled = currentPageIndex === currentPages.length - 1;
+    } catch (e) { console.error(e); }
+  }
+
+  // --- دکمه قبلی ---
+  if (vPrev) vPrev.addEventListener("click", () => { 
+    if(currentPageIndex > 0) { 
+      currentPageIndex--; 
+      loadPageData(currentPages[currentPageIndex]); 
+    } 
+  });
+
+  // --- دکمه بعدی ---
+  if (vNext) vNext.addEventListener("click", () => { 
+    if(currentPageIndex < currentPages.length - 1) { 
+      currentPageIndex++; 
+      loadPageData(currentPages[currentPageIndex]); 
+    } 
+  });
+
+  // --- (کد جدید) رویداد تغییر در منوی کشویی انتخاب صفحه ---
+  if (vPageSelect) {
+    vPageSelect.addEventListener("change", (e) => {
+      const newIndex = parseInt(e.target.value, 10);
+      if (!isNaN(newIndex) && currentPages[newIndex]) {
+        currentPageIndex = newIndex;
+        loadPageData(currentPages[currentPageIndex]);
+      }
+    });
+  }
+  
+  const btnReload = document.getElementById("btn-reload");
+  if (btnReload) btnReload.addEventListener("click", () => { loadFile(); loadVisualPages(); });
+  
+  const btnSave = document.getElementById("btn-save");
+  if (btnSave) btnSave.addEventListener("click", async () => {
     try {
       await fetch("/api/ocr-file", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: ta.value }) });
       toast("فایل متنی ذخیره شد", "ok");
     } catch { toast("ذخیره ناموفق", "error"); }
   });
 
-  document.getElementById("btn-fix-math").addEventListener("click", async () => {
+  const btnFix = document.getElementById("btn-fix-math");
+  if (btnFix) btnFix.addEventListener("click", async () => {
     if (!confirm("فایل OCR برای استانداردسازی فرمول‌ها اصلاح شود؟")) return;
     await fixMathFiles(["ocr"], { onDone: loadFile });
   });
 
-  ta.addEventListener("input", schedulePreview);
+  if (ta) ta.addEventListener("input", schedulePreview);
 
-  // --- لاجیک نمایش بصری ---
-  async function loadVisualPages() {
-    try {
-      const r = await fetch("/api/structured/pages");
-      currentPages = await r.json();
-      if (currentPages.length > 0) {
-        currentPageIndex = 0;
-        await loadPageData(currentPages[0]);
-      } else {
-        elementsList.innerHTML = "<p style='text-align:center;color:#888;padding:20px;'>هیچ داده ساختاریافته‌ای وجود ندارد. ابتدا OCR را از داشبورد اجرا کنید.</p>";
-        mainImage.src = "";
-        bboxOverlay.innerHTML = "";
-        vPageNum.textContent = "-";
-      }
-    } catch (e) { toast("خطا در بارگذاری صفحات بصری", "error"); }
-  }
-
-  async function loadPageData(pageNum) {
-    try {
-      const r = await fetch(`/api/structured/page/${pageNum}`);
-      currentPageData = await r.json();
-      vPageNum.textContent = `صفحه ${pageNum}`;
-      mainImage.src = `/api/structured/page/${pageNum}/image`;
-      
-      elementsList.innerHTML = ""; bboxOverlay.innerHTML = "";
-      currentPageData.elements.forEach((el, index) => {
-        const card = document.createElement("div");
-        card.style.cssText = "border: 1px solid var(--border); border-radius: 6px; padding: 10px; margin-bottom: 8px; background: var(--bg-soft);";
-        card.innerHTML = `<span class="badge badge-ok">${el.type}</span> <div style="font-family: monospace; font-size: 12px; direction: ltr; text-align: left; margin-top:4px;">${(el.content || "").substring(0, 100)}...</div>`;
-        
-        card.addEventListener("mouseenter", () => { const b = document.getElementById(`bbox-${index}`); if(b){ b.style.borderColor="var(--primary)"; b.style.backgroundColor="rgba(37,99,235,0.2)"; }});
-        card.addEventListener("mouseleave", () => { const b = document.getElementById(`bbox-${index}`); if(b){ b.style.borderColor="transparent"; b.style.backgroundColor="transparent"; }});
-        elementsList.appendChild(card);
-
-        if (el.bbox) {
-          const [x1, y1, x2, y2] = el.bbox;
-          const box = document.createElement("div");
-          box.id = `bbox-${index}`;
-          box.style.cssText = `position:absolute; left:${x1*100}%; top:${y1*100}%; width:${(x2-x1)*100}%; height:${(y2-y1)*100}%; border:2px solid transparent; transition:all 0.2s; pointer-events:none; box-sizing:border-box;`;
-          bboxOverlay.appendChild(box);
-        }
-      });
-
-      vPrev.disabled = currentPageIndex === 0;
-      vNext.disabled = currentPageIndex === currentPages.length - 1;
-    } catch (e) { toast("خطا در لود صفحه", "error"); }
-  }
-
-  vPrev.addEventListener("click", () => { if(currentPageIndex > 0) { currentPageIndex--; loadPageData(currentPages[currentPageIndex]); } });
-  vNext.addEventListener("click", () => { if(currentPageIndex < currentPages.length - 1) { currentPageIndex++; loadPageData(currentPages[currentPageIndex]); } });
-
-  // شروع
   loadFile();
+  loadVisualPages();
 }
 
 
@@ -642,4 +698,69 @@ if (document.body.dataset.page === "config") {
   });
 
   loadConfig(); loadRaw();
+}
+
+
+
+/* =========================================================
+   Book Builder (Exporters) page
+   ========================================================= */
+if (document.body.dataset.page === "book_builder") {
+  const btnsExport = document.querySelectorAll(".btn-export");
+  const progWrap = document.getElementById("export-progress-wrap");
+  const progMsg = document.getElementById("export-progress-message");
+  const progPct = document.getElementById("export-progress-percent");
+  const progBar = document.getElementById("export-progress-bar");
+  let currentExportES = null;
+
+  btnsExport.forEach(btn => {
+    btn.addEventListener("click", () => {
+      const format = btn.dataset.format;
+      
+      if (currentExportES) { currentExportES.close(); }
+      
+      // غیرفعال کردن تمام دکمه‌ها
+      btnsExport.forEach(b => b.disabled = true);
+      
+      progWrap.classList.remove("hidden");
+      progBar.style.width = "0%";
+      progPct.textContent = "0%";
+      progMsg.textContent = `شروع تولید ${format.toUpperCase()}...`;
+
+      currentExportES = new EventSource(`/api/export/stream?format=${format}`);
+      
+      currentExportES.onmessage = (e) => {
+        let data;
+        try { data = JSON.parse(e.data); } catch { return; }
+        
+        if (data.type === "progress") {
+          progMsg.textContent = data.message;
+          progPct.textContent = `${data.percent}%`;
+          progBar.style.width = `${data.percent}%`;
+        } else if (data.type === "done") {
+          progMsg.textContent = "✅ فایل شما با موفقیت ساخته شد!";
+          progBar.style.width = "100%";
+          progPct.textContent = "100%";
+          toast("عملیات با موفقیت انجام شد. دانلود آغاز می‌شود...", "ok");
+          
+          // شروع خودکار دانلود
+          window.location.href = data.output;
+          
+          currentExportES.close();
+          btnsExport.forEach(b => b.disabled = false);
+          setTimeout(() => progWrap.classList.add("hidden"), 3000);
+        } else if (data.type === "error") {
+          toast(data.message || "خطا در تولید فایل", "error");
+          progMsg.textContent = "❌ " + data.message;
+          currentExportES.close();
+          btnsExport.forEach(b => b.disabled = false);
+        }
+      };
+      
+      currentExportES.onerror = () => {
+        currentExportES.close();
+        btnsExport.forEach(b => b.disabled = false);
+      };
+    });
+  });
 }

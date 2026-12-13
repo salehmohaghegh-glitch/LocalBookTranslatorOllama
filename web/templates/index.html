@@ -80,6 +80,7 @@
     <button id="btn-ocr" class="btn btn-primary">▶️ شروع OCR</button>
     <a href="/ocr-editor" class="btn btn-secondary">✏️ ویرایش فایل OCR</a>
     <button id="btn-stop" class="btn btn-danger hidden">⏹ توقف</button>
+	<button id="btn-reset-ocr" class="btn btn-danger">🗑 پاک کردن OCR و شروع مجدد</button>
   </div>
 
   <div class="engine-picker">
@@ -109,7 +110,7 @@
 
   <details class="log-details">
     <summary>📜 لاگ زنده مدل (برای دیباگ)</summary>
-    <pre id="live-log" class="live-log"></pre>
+    <pre dir="auto" id="live-log" class="live-log" </pre>
   </details>
 </section>
 
@@ -117,10 +118,11 @@
 <section class="card">
   <h2 class="card-title">💾 دانلود خروجی‌ها</h2>
   <div class="download-grid">
-    <a href="/api/download/{{ book_title | replace(' ', '_') }}.ocr.full.md" class="download-link" data-check-ocr>
+    <!-- استفاده از نام دقیق فایل‌های پاس داده شده از بک‌اند -->
+    <a href="/api/download/{{ ocr_filename }}" class="download-link" data-check-ocr>
       📄 OCR کامل (Markdown)
     </a>
-    <a href="/api/download/{{ book_title | replace(' ', '_') }}.translation.full.md" class="download-link" data-check-trans>
+    <a href="/api/download/{{ trans_filename }}" class="download-link" data-check-trans>
       🌐 ترجمه کامل (Markdown)
     </a>
     <a href="/api/download/checkpoint_translate.json" class="download-link">

@@ -6,11 +6,20 @@ def fix_inline_math(text):
     text = re.sub(r'\$\s+([^$]+?)\s+\$', r'$\1$', text)
     return text
 
-def fix_math_blocks(text):
-    text = re.sub(r'\\\[(.*?)\\\]', r'$$\1$$', text, flags=re.DOTALL)
+def _fix_math_blocks(text: str) -> str:
+    # 1. حذف بلوک‌های $$ خالی که مدل تولید می‌کند
+    text = re.sub(r'\$\$\s*\$\$', '', text)
+    
+    # 2. تبدیل براکت‌های بلاک ریاضی به $$ با ایجاد فاصله استاندارد
+    text = re.sub(r'\\\[(.*?)\\\]', r'\n$$\n\1\n$$\n', text, flags=re.DOTALL)
+    
+    # 3. تبدیل پرانتزهای ریاضی اینلاین به $
     text = re.sub(r'\\\((.*?)\\\)', r'$\1$', text, flags=re.DOTALL)
-    text = re.sub(r'\$\$\s+', '$$', text)
-    text = re.sub(r'\s+\$\$', '$$', text)
+    
+    # 4. اصلاح فاصله‌های اضافی داخل $$
+    text = re.sub(r'\$\$\s+', '$$\n', text)
+    text = re.sub(r'\s+\$\$', '\n$$', text)
+    
     return text
 
 def fix_all_math(text):

@@ -13,7 +13,7 @@
     html: false,
     linkify: true,
     typographer: false, // برای فارسی: typographer می‌تواند علائم را جابه‌جا کند
-    breaks: false,
+    breaks: true,
   });
 
   // ---- 2) محافظت از فرمول‌ها ----
@@ -82,6 +82,12 @@
     let html = md.render(replaced);
     html = restoreMath(html, store);
     html = applyBidi(html);
+    
+    // --- اصلاح آدرس تصاویر برای نمایش در وب ---
+    // تبدیل آدرس‌های نسبی مارک‌داون به آدرس API سرور
+    html = html.replace(/src="assets\//g, 'src="/api/assets/');
+    // ----------------------------------------
+
     container.innerHTML = html;
     renderMath(container);
   };

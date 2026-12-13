@@ -18,7 +18,7 @@ from pathlib import Path
 
 PROJECT_NAME = "Book Translator AI"
 
-VERSION = "2.2"
+VERSION = "3.0"
 
 # =====================================================
 # Book Information
@@ -26,7 +26,7 @@ VERSION = "2.2"
 
 BOOK_TITLE = "Your Book Name"
 
-BOOK_TOPIC = """Your book subject"""
+BOOK_TOPIC = """Your Book TOPIC"""
 
 SOURCE_LANGUAGE = "English"
 
