@@ -14,108 +14,122 @@
   <strong>A 100% offline, enterprise-grade pipeline to extract, sanitize, and translate scanned technical books using DeepSeek-OCR and local LLMs via Ollama.</strong>
 </p>
 
+---
+
 ## 📖 Overview
-**LocalBookTranslatorOllama** is a standalone, portable application designed for researchers, engineers, and translators. It allows you to process and translate PDFs or scanned book images with 100% privacy and zero internet dependency.
 
-By combining **DeepSeek-OCR** for precise visual grounding (extracting text, formulas, and images) with a modern **FastAPI Web UI**, you can review extracted data, translate it using local LLMs, and export the final book into professional formats (PDF, DOCX, EPUB, LaTeX).
+**LocalBookTranslatorOllama** is a standalone, portable application for researchers, engineers, and translators. It processes PDFs or scanned book images with 100% privacy and zero internet dependency.
 
-### ✨ Key Features
-- **100% Offline & Portable:** Includes a portable Python environment. No system-level installations required.
-- **PDF to Image:** Automatically converts uploaded PDFs into high-resolution images.
-- **Structured Grounding:** Extracts text, mathematical formulas, and images with exact bounding boxes.
-- **Visual OCR Editor:** A 3-column UI to compare raw text, the original image, and a live Markdown preview.
-- **Book Builder Exporters:** Export the final translated book to PDF, DOCX, EPUB, LaTeX, HTML, or ZIP.
-- **Resume Engine:** Page-by-page checkpointing prevents data loss in case of power outages or crashes.
+It combines **DeepSeek-OCR** (precise visual grounding of text, formulas, and images) with a modern **FastAPI Web UI**, so you can:
 
----
-
-## 🛠️ Prerequisites
-- Windows 64-bit OS.
-- 16GB RAM (8GB VRAM recommended for smooth local LLM performance).
-- [Ollama](https://ollama.com/) installed and running.
-- **Chrome or Edge** installed (required for PDF export via headless Chromium).
+1. **Upload** a PDF (or scanned images) and auto-convert it to page images.
+2. **Extract** text, formulas, and images with bounding boxes — reviewed visually.
+3. **Edit** the extracted text (OCR editor) before translation.
+4. **Translate** into Persian with local LLMs, page-by-page, preserving context.
+5. **Export** the final book as **PDF, DOCX, EPUB, LaTeX, standalone HTML, or ZIP**.
 
 ---
 
-## 🚀 Step-by-Step Installation
+## ✨ Key Features
 
-### Step 1: Setup Assets (Online Machine)
-Because the project is fully offline, you need an internet-connected PC to download the dependencies first.
-1. Clone or download the project.
-2. Run **`download_vendor.bat`** (downloads Portable Python, KaTeX, and Persian fonts).
-3. Run **`download_offline.bat`** (downloads Python packages and Pandoc).
-
-> **Note:** PDF export uses the system's Chrome/Edge in headless mode. No GTK3 runtime is required.
-
-### Step 2: Install (Offline Machine)
-Copy the entire project folder to your offline target PC.
-1. Run **`install_offline.bat`**. This will install all Python dependencies into the portable environment and configure Pandoc.
-2. Ensure Chrome or Edge is available on the system (standard on Windows 10/11).
+- **100% Offline & Portable** – Bundled portable Python; no system-level installation needed.
+- **PDF → Image** – Automatic high-resolution conversion using PyMuPDF.
+- **Structured Grounding** – Extracts text, formulas, and images with exact bounding boxes.
+- **Visual OCR Editor** – 3-column UI: raw text · original image · live Markdown preview.
+- **Book Builder Exporters** – PDF (headless Chromium), DOCX (Pandoc), EPUB (EbookLib + MathML), LaTeX (XePersian), HTML, ZIP.
+- **Resume Engine** – Page-by-page checkpoints; safe to stop and continue.
+- **Multi-language docs** – Full documentation in English, Persian, Chinese, Arabic, Spanish.
 
 ---
 
-## 🧠 Step 3: AI Model Setup (Ollama)
-You need two models: one for vision (OCR) and one for translation.
+## 📦 Recommended Models
 
-**1. Download the OCR Model:**
+| Pipeline Role | Model | VRAM (approx.) |
+|---|---|---|
+| **Vision / OCR** | `deepseek-ocr:3b` | ~6.5 GB |
+| **Primary Translator** | `gemma4Translate:latest` (built from `ModelFileGemmaTranslatorMaker`) | ~4.0 GB |
+| **Backup Translator** | `translategemma:4b` | ~4.0 GB |
+
+---
+
+## 🎯 Prerequisites (short version)
+
+- **Windows 10/11 (64-bit)** · 16 GB RAM · 8 GB VRAM recommended
+- **[Ollama](https://ollama.com/)** installed and running
+- **Chrome or Edge** (required for PDF export via headless Chromium)
+- **Pandoc** (bundled and configured by `install_offline.bat`)
+
+---
+
+## 🚀 Quick Start
 
 ```bash
-ollama pull deepseek-ocr:3b
-```bash
+# On an internet-connected PC:
+git clone https://github.com/salehmohaghegh-glitch/LocalBookTranslatorOllama.git
+cd LocalBookTranslatorOllama
+download_vendor.bat           # KaTeX, fonts, portable Python
+download_offline.bat          # Python wheels + Pandoc
 
-2. Build the Custom Translation Model:
-We use a fine-tuned Gemma model with a strict system prompt to ensure deterministic, hallucination-free translations. The ModelFileGemmaTranslatorMaker file is included in the root directory. Build it using:
+# Copy the folder to your offline PC, then:
+install_offline.bat           # install packages, configure Pandoc
+start.bat                     # launch the Web UI (http://127.0.0.1:8000)
+```
 
-```bash
-ollama create gemma4Translate:latest -f ModelFileGemmaTranslatorMaker
-```bash
+Then, in the app: upload a PDF → **Start OCR** → **Edit OCR** → **Translate** → **Build Book** → download.
 
-💻 Step 4: Run the Application
-Double-click start.bat.
-A command prompt will open, the FastAPI server will start, and your default browser will automatically open http://127.0.0.1:8000.
+> ⚠️ Before translating, make sure the two Ollama models are installed:
+> ```bash
+> ollama pull deepseek-ocr:3b
+> ollama create gemma4Translate:latest -f ModelFileGemmaTranslatorMaker
+> ```
 
-📚 Usage Guide
-1. Dashboard
-Upload: Drag and drop your PDF into the "PDF to Image" section, or upload pre-scanned images.
+Full instructions, including offline setup and troubleshooting: **[docs/INSTALLATION.md](./docs/INSTALLATION.md)**.
 
-Start OCR: Click "▶️ شروع OCR" (Start OCR). The system will extract text, formulas, and crop images.
+---
 
-Live Log: View the model's real-time output at the bottom of the page.
+## 📚 Documentation
 
-2. OCR Editor (Visual Review)
-Click "✏️ ویرایش فایل OCR" (Edit OCR File).
+Full documentation lives in the [`docs/`](./docs/) folder:
 
-Left Column: Raw Markdown text (editable).
+| Document | What it covers |
+|---|---|
+| **[docs/INSTALLATION.md](./docs/INSTALLATION.md)** | Full step-by-step install (online + offline), Ollama model setup, verification, troubleshooting (English · فارسی · 中文) |
+| **[docs/USER_GUIDE.md](./docs/USER_GUIDE.md)** | Complete Web UI walkthrough — dashboard, OCR editor, translation, book builder, sample scenarios (English · فارسی · 中文) |
+| **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** | Internal architecture: modules, data flow, design decisions, dependencies |
+| **[docs/KNOWN_LIMITATIONS.md](./docs/KNOWN_LIMITATIONS.md)** | Honest list of current limitations + workarounds for every known issue |
+| **[CONTRIBUTING.md](./CONTRIBUTING.md)** | How to report bugs, suggest features, and submit Pull Requests |
 
-Middle Column: Original page image with a page selector dropdown.
+Multilingual READMEs: [English](./README.md) · [فارسی](./README_FA.md) · [简体中文](./README_ZH.md) · [العربية](./README_AR.md) · [Español](./README_ES.md)
 
-Right Column: Live preview (renders Markdown and KaTeX math).
+---
 
-Tip: If formulas look broken, click "🔧 اصلاح خودکار فرمول‌ها" (Auto-fix Formulas).
+## 🖼️ At a Glance
 
-3. Translation
-Return to the Dashboard. Select your translation engine (Ollama or DeepSeek API) and click "🌐 شروع ترجمه" (Start Translation). The system translates page-by-page while maintaining context from the previous page.
+```
+┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐    ┌──────────┐
+│  Upload  │ →  │   OCR    │ →  │  Review  │ →  │Translate │ →  │  Export  │
+│ PDF/imgs │    │ DeepSeek │    │ 3-column │    │  Ollama  │    │ 6 formats│
+└──────────┘    └──────────┘    └──────────┘    └──────────┘    └──────────┘
+```
 
-4. Book Builder (Export)
-Go to "📚 ساخت کتاب" (Build Book). Click on your desired format to download the final translated book:
+| Stage | UI Page | What you do |
+|---|---|---|
+| 1. Upload | 🏠 Dashboard | Drag & drop PDF or images |
+| 2. OCR | 🏠 Dashboard | Click **Start OCR** (runs in background, live log) |
+| 3. Review | ✏️ Edit OCR | Check text, fix formulas, verify cropped images |
+| 4. Translate | 🏠 Dashboard | Choose engine (Ollama/DeepSeek), click **Start Translation** |
+| 5. Export | 📚 Build Book | Pick PDF / DOCX / EPUB / LaTeX / HTML / ZIP |
 
-PDF: Print-ready with Persian fonts and Math equations (rendered via headless Chromium).
+---
 
-DOCX: Editable in Microsoft Word.
+## 🙏 Acknowledgements
 
-EPUB: For e-readers.
+This project would not have been possible without the incredible assistance of **DeepSeek AI**. From architecting the complex background task manager (SSE) in FastAPI, to writing the intricate PDF/DOCX/EPUB exporters, and even debugging the tricky LaTeX math formatting inside the OCR outputs — DeepSeek has been the co-pilot of this journey. Thank you for making such powerful AI tools accessible to developers everywhere.
 
-LaTeX / HTML / ZIP: For developers and raw asset backups.
+## 🤝 Contributing
 
-🚑 Troubleshooting
-"Ollama is not accessible": Ensure the Ollama app is running in your Windows system tray.
+Contributions are very welcome — bug reports, feature suggestions, documentation fixes, translations, or code. See **[CONTRIBUTING.md](./CONTRIBUTING.md)** for how to get involved.
 
-Pandoc error on DOCX/LaTeX export: Restart your PC so the environment variables set by install_offline.bat take effect.
+## 📄 License
 
-PDF export fails: Ensure Google Chrome or Microsoft Edge is installed and can be launched. Headless Chromium requires a browser binary.
-
-🙏 Acknowledgements
-This project would not have been possible without the incredible assistance of DeepSeek AI. From architecting the complex background task manager (SSE) in FastAPI, to writing the intricate PDF/DOCX/EPUB exporters, and even debugging the tricky LaTeX math formatting inside the OCR outputs — DeepSeek has been the co-pilot of this journey. Thank you for making such powerful AI tools accessible to developers everywhere.
-
-📄 License
-This project is licensed under the MIT License.
+This project is licensed under the **MIT License**.
