@@ -13,6 +13,12 @@ if not exist "%PYTHON_EXE%" (
     exit /b 1
 )
 
+if not exist "requirements.txt" (
+    echo [ERROR] requirements.txt not found in project root!
+    pause
+    exit /b 1
+)
+
 echo ============================================================
 echo   Downloading dependencies for Portable Python (3.10)
 echo   MODE: Fresh download (--no-cache-dir)
@@ -40,7 +46,7 @@ REM ==========================================
 REM [1/3] Download Python wheels (fresh)
 REM ==========================================
 echo [1/3] Downloading Python wheels (fresh, no cache)...
-"%PYTHON_EXE%" -m pip download -r requirements-web.txt -d "requirements offline\py310" --no-cache-dir --retries 3 --timeout 60 --only-binary=:all: --platform win_amd64 --implementation cp --abi cp310 --use-deprecated=legacy-resolver
+"%PYTHON_EXE%" -m pip download -r requirements.txt -d "requirements offline\py310" --no-cache-dir --retries 3 --timeout 60 --only-binary=:all: --platform win_amd64 --implementation cp --abi cp310 --use-deprecated=legacy-resolver
 if errorlevel 1 goto :err
 echo [OK] All wheels downloaded.
 echo.
@@ -108,7 +114,6 @@ if "%MISSING%"=="1" (
     goto :err
 )
 
-REM Count total wheels for sanity check
 set "COUNT=0"
 for %%F in ("requirements offline\py310\*.whl") do set /a COUNT+=1
 echo [OK] Total wheels downloaded: %COUNT%

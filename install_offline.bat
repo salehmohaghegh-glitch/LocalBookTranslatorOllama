@@ -13,6 +13,12 @@ if not exist "%PYTHON_EXE%" (
     exit /b 1
 )
 
+if not exist "requirements.txt" (
+    echo [ERROR] requirements.txt not found in project root!
+    pause
+    exit /b 1
+)
+
 echo ============================================================
 echo   Offline Installer (Using Portable Python)
 echo   MODE: Force-reinstall (--force-reinstall)
@@ -37,7 +43,7 @@ REM [1/3] Force-reinstall all Python packages
 REM ==========================================
 echo [1/3] Force-reinstalling all Python packages offline...
 echo      (--force-reinstall --no-cache-dir)
-"%PYTHON_EXE%" -m pip install --no-index --find-links "%WHEEL_DIR%" -r requirements-web.txt --force-reinstall --no-cache-dir --no-warn-script-location
+"%PYTHON_EXE%" -m pip install --no-index --find-links "%WHEEL_DIR%" -r requirements.txt --force-reinstall --no-cache-dir --no-warn-script-location
 if errorlevel 1 (
     echo [ERROR] Python package installation failed.
     pause
