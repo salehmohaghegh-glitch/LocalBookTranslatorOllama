@@ -19,12 +19,12 @@ echo   Downloading Offline Assets and Portable Python
 echo ============================================================
 echo.
 
-echo [1/6] Downloading markdown-it...
+echo [1/7] Downloading markdown-it...
 curl -L -o "%VENDOR%\markdown-it\markdown-it.min.js" "https://cdn.jsdelivr.net/npm/markdown-it@14.1.0/dist/markdown-it.min.js"
 if errorlevel 1 goto :err
 
 echo.
-echo [2/6] Downloading KaTeX zip...
+echo [2/7] Downloading KaTeX zip...
 if exist "%VENDOR%\katex" rmdir /s /q "%VENDOR%\katex"
 curl -L -o "%VENDOR%\katex.zip" "https://github.com/KaTeX/KaTeX/releases/download/v0.16.11/katex.zip"
 if errorlevel 1 goto :err
@@ -35,12 +35,14 @@ rmdir /s /q "%VENDOR%\_katex_tmp"
 del "%VENDOR%\katex.zip"
 
 echo.
-echo [3/6] Downloading Vazirmatn Font...
+echo [3/7] Downloading Vazirmatn Font (WOFF2 for Web + TTF for EPUB/PDF)...
 curl -L -o "%VENDOR%\fonts\Vazirmatn-Regular.woff2" "https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/webfonts/Vazirmatn-Regular.woff2"
+if errorlevel 1 goto :err
+curl -L -o "%VENDOR%\fonts\Vazirmatn-Regular.ttf" "https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/fonts/ttf/Vazirmatn-Regular.ttf"
 if errorlevel 1 goto :err
 
 echo.
-echo [4/6] Downloading Portable Python 3.10.11...
+echo [4/7] Downloading Portable Python 3.10.11...
 if exist "%PY_DIR%" rmdir /s /q "%PY_DIR%"
 curl -L -o "%PY_ZIP%" "%PY_URL%"
 if errorlevel 1 goto :err
@@ -49,7 +51,7 @@ powershell -NoProfile -Command "Expand-Archive -Path '%PY_ZIP%' -DestinationPath
 del "%PY_ZIP%"
 
 echo.
-echo [5/6] Setting up pip for Portable Python...
+echo [5/7] Setting up pip for Portable Python...
 curl -L -o "%PY_DIR%\get-pip.py" "%GET_PIP_URL%"
 if errorlevel 1 goto :err
 echo     Installing pip...
@@ -60,12 +62,18 @@ powershell -NoProfile -Command "(Get-Content '%PY_DIR%\python310._pth') -replace
 del "%PY_DIR%\get-pip.py"
 
 echo.
-echo [6/6] Verifying files...
+echo [6/7] Installing compatible pip version (23.3.2)...
+"%PY_DIR%\python.exe" -m pip install pip==23.3.2 setuptools wheel >nul 2>&1
+
+echo.
+echo [7/7] Verifying files...
 if not exist "%VENDOR%\markdown-it\markdown-it.min.js" goto :err
 if not exist "%VENDOR%\katex\katex.min.js" goto :err
 if not exist "%VENDOR%\katex\katex.min.css" goto :err
 if not exist "%VENDOR%\katex\contrib\auto-render.min.js" goto :err
+if not exist "%VENDOR%\katex\fonts\KaTeX_Main-Regular.woff2" goto :err
 if not exist "%VENDOR%\fonts\Vazirmatn-Regular.woff2" goto :err
+if not exist "%VENDOR%\fonts\Vazirmatn-Regular.ttf" goto :err
 if not exist "%PY_DIR%\python.exe" goto :err
 
 echo.
