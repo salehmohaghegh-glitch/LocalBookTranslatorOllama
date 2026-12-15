@@ -63,19 +63,35 @@ def parse_grounding_output(raw_text: str, image_width: int, image_height: int) -
         )
 
         # اگر المان از نوع تصویر، فرمول یا جدول باشد
-        if el_type in ("image", "formula_block", "table"):
-            elements.append(Element(type=el_type, order=order, content="", bbox=bbox, status="extracted"))
-            order += 1
-            # متنی که بعد از تگ تصویر آمده، در واقع پاراگراف بعدی است و نباید محتوای تصویر شود
-            if text_after:
-                elements.append(Element(type="paragraph", order=order, content=text_after, bbox=(0.0, 0.0, 1.0, 1.0), status="extracted"))
-                order += 1
-        else:
-            # اگر المان متنی باشد (تیتر، پاراگراف و...)
-            elements.append(Element(type=el_type, order=order, content=text_after, bbox=bbox, status="extracted"))
+        if el_type in ("formula_block", "formula"):
+            elements.append(Element(
+                type="formula_block",
+                order=order,
+                content=text_after.strip(),  # ← LaTeX به خود فرمول می‌چسبد
+                bbox=bbox,
+                status="extracted",
+            ))
             order += 1
 
-        i += 6
+        elif el_type in ("image", "table"):
+            elements.append(Element(
+                type=el_type, order=order, content="",
+                bbox=bbox, status="extracted",
+            ))
+            order += 1
+            if text_after:
+                elements.append(Element(
+                    type="paragraph", order=order, content=text_after,
+                    bbox=(0.0, 0.0, 1.0, 1.0), status="extracted",
+                ))
+                order += 1
+
+        else:  # paragraph, heading, ...
+            elements.append(Element(
+                type=el_type, order=order, content=text_after,
+                bbox=bbox, status="extracted",
+            ))
+            order += 1
 
     return elements
 
