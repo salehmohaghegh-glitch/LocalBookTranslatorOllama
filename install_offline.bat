@@ -60,12 +60,14 @@ if exist "requirements offline\pandoc\pandoc.exe" (
     if not exist "bin" mkdir "bin"
     copy /Y "requirements offline\pandoc\pandoc.exe" "bin\pandoc.exe" >nul
 
+    REM Set env var for CURRENT session
     set "PYPANDOC_PANDOC=%CD%\bin\pandoc.exe"
+    REM Persist for future sessions
     setx PYPANDOC_PANDOC "%CD%\bin\pandoc.exe" >nul 2>&1
 
     "bin\pandoc.exe" --version >nul 2>&1
     if errorlevel 1 (
-        echo [WARNING] Pandoc test failed.
+        echo [WARNING] Pandoc test failed. DOCX and LaTeX export may not work.
     ) else (
         echo [OK] Pandoc configured and tested.
     )
