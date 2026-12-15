@@ -1,5 +1,6 @@
+# ?? LocalBookTranslatorOllama
 
-# üìö LocalBookTranslatorOllama (Gu√≠a de Usuario en Espa√±ol)
+[English](./README.md) | [?????](./README_FA.md) | [ºÚÃÂ÷–Œƒ](./README_ZH.md) | [???????](./README_AR.md) | **Espa?ol**
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10+-blue?style=for-the-badge&logo=python&logoColor=white" alt="Python Version">
@@ -10,103 +11,127 @@
 </p>
 
 <p align="center">
-  <strong>Un pipeline de nivel empresarial 100% offline para extraer, limpiar y traducir libros t√©cnicos escaneados utilizando DeepSeek-OCR y LLMs locales a trav√©s de Ollama.</strong>
+  <strong>Un pipeline de nivel empresarial 100% offline para extraer, limpiar y traducir libros t®¶cnicos escaneados utilizando DeepSeek-OCR y LLMs locales a trav®¶s de Ollama.</strong>
 </p>
 
-## üìñ Descripci√≥n General
-**LocalBookTranslatorOllama** es una aplicaci√≥n port√°til y aut√≥noma dise√±ada para investigadores, ingenieros y traductores. Te permite procesar y traducir archivos PDF o im√°genes de libros escaneados con una privacidad del 100% y sin dependencia de Internet.
+## ?? Descripci®Æn General
 
-Al combinar **DeepSeek-OCR** para una extracci√≥n visual precisa (texto, f√≥rmulas e im√°genes) con una moderna interfaz web en **FastAPI**, puedes revisar los datos extra√≠dos, traducirlos usando LLMs locales y exportar el libro final en formatos profesionales (PDF, DOCX, EPUB, LaTeX).
+**LocalBookTranslatorOllama** es una aplicaci®Æn aut®Ænoma y port®¢til dise?ada para investigadores, ingenieros y traductores. Le permite procesar y traducir archivos PDF o im®¢genes de libros escaneados con una privacidad del 100% y sin dependencia de Internet.
 
-### ‚ú® Caracter√≠sticas Principales
-- **100% Offline y Port√°til:** Incluye un entorno de Python port√°til. No requiere instalaciones a nivel de sistema.
-- **PDF a Imagen:** Convierte autom√°ticamente los PDFs subidos en im√°genes de alta resoluci√≥n.
-- **Extracci√≥n Estructural (Grounding):** Extrae texto, f√≥rmulas matem√°ticas e im√°genes con sus coordenadas exactas (bounding boxes).
+Al combinar **DeepSeek-OCR** para una extracci®Æn visual precisa (texto, f®Ærmulas e im®¢genes) con una interfaz web moderna basada en **FastAPI**, puede revisar los datos extra®™dos, traducirlos usando LLMs locales y exportar el libro final en formatos profesionales (PDF, DOCX, EPUB, LaTeX).
+
+### ? Caracter®™sticas Principales
+
+- **100% Offline y Port®¢til:** Incluye un entorno de Python port®¢til. No requiere instalaciones a nivel de sistema.
+- **PDF a Imagen:** Convierte autom®¢ticamente los PDFs subidos en im®¢genes de alta resoluci®Æn.
+- **Extracci®Æn Estructural (Grounding):** Extrae texto, f®Ærmulas matem®¢ticas e im®¢genes con sus coordenadas exactas (bounding boxes).
 - **Editor OCR Visual:** Interfaz de 3 columnas para comparar el texto original, la imagen original y una vista previa en vivo.
 - **Constructor de Libros (Exportadores):** Exporta el libro traducido final a PDF, DOCX, EPUB, LaTeX, HTML o ZIP.
-- **Motor de Reanudaci√≥n (Checkpoint):** Guarda el progreso p√°gina por p√°gina para evitar la p√©rdida de datos en caso de cortes de energ√≠a.
+- **Motor de Reanudaci®Æn (Checkpoint):** Guarda el progreso p®¢gina por p®¢gina para evitar la p®¶rdida de datos en caso de cortes de energ®™a.
 
 ---
 
-## üõ†Ô∏è Requisitos Previos
+## ??? Requisitos Previos
+
 - Sistema operativo Windows de 64 bits.
 - 16 GB de RAM (se recomiendan 8 GB de VRAM para un rendimiento fluido del LLM local).
-- [Ollama](https://ollama.com/) instalado y ejecut√°ndose.
+- [Ollama](https://ollama.com/) instalado y ejecut®¢ndose.
+- **Google Chrome o Microsoft Edge** instalado (necesario para exportar PDF).
 
 ---
 
-## üöÄ Instalaci√≥n Paso a Paso
+## ?? Instalaci®Æn Paso a Paso
 
-### Paso 1: Preparar los Archivos (M√°quina con Internet)
-Debido a que el proyecto es totalmente offline, primero necesitas una PC con internet para descargar las dependencias.
+### Paso 1: Preparar los Archivos (M®¢quina con Internet)
+
+Debido a que el proyecto es totalmente offline, primero necesita una PC con internet para descargar las dependencias.
+
 1. Clona o descarga el proyecto.
-2. Ejecuta **`download_vendor.bat`** (descarga Python Port√°til, KaTeX y fuentes persas).
-3. Ejecuta **`download_offline.bat`** (descarga los paquetes de Python, Pandoc y el entorno GTK3).
+2. Ejecuta **`download_vendor.bat`** (descarga Python Port®¢til, KaTeX y fuentes persas).
+3. Ejecuta **`download_offline.bat`** (descarga los paquetes de Python y Pandoc).
 
-### Paso 2: Instalaci√≥n (M√°quina sin Internet)
+> **Nota:** La exportaci®Æn a PDF utiliza Chrome/Edge en modo headless. No se requiere el entorno GTK3.
+
+### Paso 2: Instalaci®Æn (M®¢quina sin Internet)
+
 Copia la carpeta completa del proyecto a tu PC de destino (sin internet).
-1. Ejecuta **`install_offline.bat`**. Esto instalar√° todas las dependencias de Python en el entorno port√°til y configurar√° Pandoc.
-2. Durante el proceso, es posible que aparezca el instalador de **GTK3**. Completa su instalaci√≥n (es necesario para generar archivos PDF).
+
+1. Ejecuta **`install_offline.bat`**. Esto instalar®¢ todas las dependencias de Python en el entorno port®¢til y configurar®¢ Pandoc.
+2. Aseg®≤rate de que Chrome o Edge est®¶ disponible en el sistema (Windows 10/11 incluye Edge de forma predeterminada).
 
 ---
 
-## üß† Paso 3: Configuraci√≥n de los Modelos de IA (Ollama)
-Necesitas dos modelos: uno para visi√≥n (OCR) y otro para traducci√≥n.
+## ?? Paso 3: Configuraci®Æn de los Modelos de IA (Ollama)
 
-**1. Descargar el Modelo OCR:**
+Necesitas dos modelos: uno para visi®Æn (OCR) y otro para traducci®Æn.
+
+### 1. Descargar el Modelo OCR
+
+En la l®™nea de comandos (CMD), ejecuta:
+
 ```bash
 ollama pull deepseek-ocr:3b
-```
 
-**2. Construir el Modelo de Traducci√≥n Personalizado:**
-Utilizamos un modelo Gemma ajustado con un *System Prompt* estricto para garantizar traducciones deterministas y sin alucinaciones. El archivo `ModelFileGemmaTranslatorMaker` est√° incluido en el directorio ra√≠z. Constr√∫yelo usando el siguiente comando:
+```bash
+2. Construir el Modelo de Traducci®Æn Personalizado
+Utilizamos un modelo Gemma ajustado con un System Prompt estricto para garantizar traducciones deterministas y sin alucinaciones. El archivo ModelFileGemmaTranslatorMaker est®¢ incluido en el directorio ra®™z. Constr®≤yelo usando el siguiente comando:
+
+
 ```bash
 ollama create gemma4Translate:latest -f ModelFileGemmaTranslatorMaker
-```
 
----
+```bash
 
-## üíª Paso 4: Ejecutar la Aplicaci√≥n
-Haz doble clic en **`start.bat`**. 
-Se abrir√° una ventana de comandos (CMD), el servidor FastAPI se iniciar√° y tu navegador predeterminado se abrir√° autom√°ticamente en `http://127.0.0.1:8000`.
+?? Paso 4: Ejecutar la Aplicaci®Æn
+Haz doble clic en start.bat.
 
----
+Se abrir®¢ una ventana de comandos (CMD), el servidor FastAPI se iniciar®¢ y tu navegador predeterminado se abrir®¢ autom®¢ticamente en http://127.0.0.1:8000.
 
-## üìö Gu√≠a de Uso
+?? Gu®™a de Uso
+1. Panel de Control (Dashboard)
+Subir: Arrastra y suelta tu PDF en la secci®Æn "PDF to Image" (PDF a Imagen), o sube im®¢genes escaneadas previamente.
 
-### 1. Panel de Control (Dashboard)
-- **Subir:** Arrastra y suelta tu PDF en la secci√≥n "PDF to Image" (PDF a Imagen), o sube im√°genes escaneadas previamente.
-- **Iniciar OCR:** Haz clic en **"‚ñ∂Ô∏è ÿ¥ÿ±Ÿàÿπ OCR"** (Iniciar OCR). El sistema extraer√° el texto, las f√≥rmulas y recortar√° las im√°genes.
-- **Registro en Vivo:** Observa la salida del modelo en tiempo real en la parte inferior de la p√°gina.
+Iniciar OCR: Haz clic en "?? ???? OCR" (Iniciar OCR). El sistema extraer®¢ el texto, las f®Ærmulas y recortar®¢ las im®¢genes.
 
-### 2. Editor OCR (Revisi√≥n Visual)
-Haz clic en **"‚úèÔ∏è Ÿà€åÿ±ÿß€åÿ¥ ŸÅÿß€åŸÑ OCR"** (Editar archivo OCR).
-- **Columna Izquierda:** Texto Markdown sin procesar (editable).
-- **Columna Central:** Imagen original de la p√°gina con un men√∫ desplegable para seleccionar la p√°gina.
-- **Columna Derecha:** Vista previa en vivo (renderiza Markdown y f√≥rmulas KaTeX).
-- *Consejo:* Si las f√≥rmulas se ven mal, haz clic en **"üîß ÿßÿµŸÑÿßÿ≠ ÿÆŸàÿØ⁄©ÿßÿ± ŸÅÿ±ŸÖŸàŸÑ‚ÄåŸáÿß"** (Corregir f√≥rmulas autom√°ticamente).
+Registro en Vivo: Observa la salida del modelo en tiempo real en la parte inferior de la p®¢gina.
 
-### 3. Traducci√≥n (Translation)
-Vuelve al Panel de Control. Selecciona tu motor de traducci√≥n (Ollama o DeepSeek API) y haz clic en **"üåê ÿ¥ÿ±Ÿàÿπ ÿ™ÿ±ÿ¨ŸÖŸá"** (Iniciar Traducci√≥n). El sistema traduce p√°gina por p√°gina manteniendo el contexto de la p√°gina anterior.
+2. Editor OCR (Revisi®Æn Visual)
+Haz clic en "?? ?????? ???? OCR" (Editar archivo OCR).
 
-### 4. Constructor de Libros (Book Builder)
-Ve a **"üìö ÿ≥ÿßÿÆÿ™ ⁄©ÿ™ÿßÿ®"** (Construir Libro). Haz clic en el formato deseado para descargar el libro traducido final:
-- **PDF:** Listo para imprimir con fuentes persas y ecuaciones matem√°ticas.
-- **DOCX:** Editable en Microsoft Word.
-- **EPUB:** Para lectores de libros electr√≥nicos.
-- **LaTeX / HTML / ZIP:** Para desarrolladores y copias de seguridad de los activos sin procesar.
+Columna Izquierda: Texto Markdown sin procesar (editable).
 
----
+Columna Central: Imagen original de la p®¢gina con un men®≤ desplegable para seleccionar la p®¢gina.
 
-## üöë Soluci√≥n de Problemas
-- **Error "Ollama is not accessible":** Aseg√∫rate de que la aplicaci√≥n Ollama se est√© ejecutando en la bandeja del sistema de Windows.
-- **Error de Pandoc al exportar a DOCX/LaTeX:** Reinicia tu PC para que las variables de entorno configuradas por `install_offline.bat` surtan efecto.
-- **Error de GTK al exportar a PDF:** Aseg√∫rate de haber instalado `gtk3-runtime.exe` durante la fase de instalaci√≥n offline.
+Columna Derecha: Vista previa en vivo (renderiza Markdown y f®Ærmulas KaTeX).
 
----
+Consejo: Si las f®Ærmulas se ven mal, haz clic en "?? ????? ?????? ????????" (Corregir f®Ærmulas autom®¢ticamente).
 
-## üôè Agradecimientos
-Este proyecto no habr√≠a sido posible sin la incre√≠ble asistencia de **DeepSeek AI**. Desde el dise√±o del complejo gestor de tareas en segundo plano (SSE) en FastAPI, hasta la escritura de los intrincados exportadores PDF/DOCX/EPUB, e incluso la depuraci√≥n del complicado formato matem√°tico de LaTeX dentro de las salidas de OCR ‚Äî DeepSeek ha sido el copiloto de este viaje. Gracias por hacer que herramientas de IA tan poderosas sean accesibles para desarrolladores de todo el mundo.
+3. Traducci®Æn (Translation)
+Vuelve al Panel de Control. Selecciona tu motor de traducci®Æn (Ollama o DeepSeek API) y haz clic en "?? ???? ?????" (Iniciar Traducci®Æn). El sistema traduce p®¢gina por p®¢gina manteniendo el contexto de la p®¢gina anterior.
 
-## üìÑ Licencia
-Este proyecto est√° licenciado bajo la Licencia MIT.
+4. Constructor de Libros (Book Builder)
+Ve a "?? ???? ????" (Construir Libro). Haz clic en el formato deseado para descargar el libro traducido final:
+
+PDF: Listo para imprimir con fuentes persas y ecuaciones matem®¢ticas (renderizado mediante headless Chromium).
+
+DOCX: Editable en Microsoft Word.
+
+EPUB: Para lectores de libros electr®Ænicos.
+
+LaTeX / HTML / ZIP: Para desarrolladores y copias de seguridad de los activos sin procesar.
+
+?? Soluci®Æn de Problemas
+Error "Ollama is not accessible": Aseg®≤rate de que la aplicaci®Æn Ollama se est®¶ ejecutando en la bandeja del sistema de Windows.
+
+Error de Pandoc al exportar a DOCX/LaTeX: Reinicia tu PC para que las variables de entorno configuradas por install_offline.bat surtan efecto.
+
+Falla la exportaci®Æn a PDF: Aseg®≤rate de que Google Chrome o Microsoft Edge est®¶n instalados y puedan iniciarse. Chromium headless requiere un binario de navegador.
+
+Primera carga lenta: En la primera ejecuci®Æn, los modelos deben cargarse en la memoria de la GPU; espera hasta que termine.
+
+?? Agradecimientos
+Este proyecto no habr®™a sido posible sin la incre®™ble asistencia de DeepSeek AI. Desde el dise?o del complejo gestor de tareas en segundo plano (SSE) en FastAPI, hasta la escritura de los intrincados exportadores PDF/DOCX/EPUB, e incluso la depuraci®Æn del complicado formato matem®¢tico de LaTeX dentro de las salidas de OCR °™ DeepSeek ha sido el copiloto de este viaje. Gracias por hacer que herramientas de IA tan poderosas sean accesibles para desarrolladores de todo el mundo.
+
+?? Licencia
+Este proyecto est®¢ licenciado bajo la Licencia MIT. Puedes usar, modificar y distribuir libremente con atribuci®Æn.
+
